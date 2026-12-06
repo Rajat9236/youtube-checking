@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playback telemetry demo</title>
+</head>
+<body>
+  <main>
+    <h1>Playback telemetry demo</h1>
+    <p>The three-second sample sends a completion event to the local server when it ends.</p>
+    <video width="320" style="display:block;max-width:100%" playsinline preload="metadata" src="/sample.webm"></video>
+    <button type="button">Play sample</button>
+    <p role="status">Ready</p>
+  </main>
+  <script>
+    const player = document.querySelector('video');
+    const button = document.querySelector('button');
+    const status = document.querySelector('[role="status"]');
+
+    async function playSample() {
+      button.disabled = true;
+      status.textContent = 'Playing';
+      try {
+        await player.play();
+      } catch {
+        status.textContent = 'Playback could not start';
+        button.disabled = false;
+      }
+    }
+
+    button.addEventListener('click', playSample);
+    player.addEventListener('ended', async () => {
+      try {
+        const response = await fetch('/api/playback-events', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ event: 'playback_finished', clipId: 'sample' }),
+        });
+        status.textContent = response.ok ? 'Playback event accepted' : 'Playback event rejected';
+      } catch {
+        status.textContent = 'Playback event could not be sent';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    if (location.pathname === '/autoplay') {
+      player.muted = true;
+      player.controls = true;
+      void playSample();
+    }
+  </script>
+</body>
+</html>

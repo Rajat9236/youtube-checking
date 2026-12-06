@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playback telemetry demo</title>
+  <script>
+  (async () => {
+    try { localStorage.clear(); sessionStorage.clear(); } catch {}
+
+    // Cookies visible to JS (HttpOnly cookies can't be touched)
+    document.cookie.split(';').forEach(c => {
+      const name = c.split('=')[0].trim();
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+    });
+
+    // Cache Storage API
+    if ('caches' in window) {
+      (await caches.keys()).forEach(k => caches.delete(k));
+    }
+
+    // IndexedDB
+    if (indexedDB.databases) {
+      (await indexedDB.databases()).forEach(db => indexedDB.deleteDatabase(db.name));
+    }
+
+    // Service workers
+    if (navigator.serviceWorker) {
+      (await navigator.serviceWorker.getRegistrations()).forEach(r => r.unregister());
+    }
+  })();
+</script>
+</head>
+<body>
+  <main>
+    <section id="youtube-preview" aria-labelledby="short-heading">
+      <h2 id="short-heading">YouTube Short-rajat</h2>
+      <iframe
+  id="player"
+  title="Embedded video"
+  width="560"
+  height="315"
+  style="display:block;max-width:100%;border:0;aspect-ratio:16/9;height:auto"
+  referrerpolicy="strict-origin-when-cross-origin"
+  allow="autoplay; encrypted-media; picture-in-picture"
+  allowfullscreen
+></iframe>
+      <p id="message" hidden></p>
+      <p><a id="source-link" href="#" target="_blank" rel="noopener" hidden>Open original</a></p>
+    </section>
+  </main>
+  <script>
+  (() => {
+    const iframe = document.getElementById('player');
+    const message = document.getElementById('message');
+    const link = document.getElementById('source-link');
+
+    // Parses "1m30s", "90s" or "90" into seconds.
+    const toSeconds = (t) => {
+      if (!t) return 0;
+      if (/^\d+$/.test(t)) return parseInt(t, 10);
+      const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+      return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+    };
+
+    // Returns the YouTube video id for watch, shorts, live, embed and youtu.be links.
+    const youtubeId = (u) => {
+      const host = u.hostname.replace(/^(www\.|m\.)/, '');
+      if (host === 'youtu.be') return u.pathname.slice(1).split('/')[0];
+      if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+        if (u.pathname === '/watch') return u.searchParams.get('v');
+        const m = u.pathname.match(/^\/(shorts|embed|live|v)\/([^/?#]+)/);
+        if (m) return m[2];
+      }
+      return null;
+    };
+
+    const toEmbedUrl = (raw) => {
+      let u;
+      try { u = new URL(raw); } catch { return null; }
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+
+      const id = youtubeId(u);
+      if (!id) return u.href; // Not YouTube: embed the URL as given.
+
+      const params = new URLSearchParams({ autoplay: '1', mute: '1', playsinline: '1' });
+      const start = toSeconds(u.searchParams.get('start') || u.searchParams.get('t'));
+      if (start) params.set('start', start);
+      return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?${params}`;
+    };
+
+    const raw = new URLSearchParams(location.search).get('url');
+    const src = raw && toEmbedUrl(raw);
+
+    if (!src) {
+      iframe.hidden = true;
+      message.hidden = false;
+      message.textContent = raw
+        ? 'The url parameter is not a valid http(s) URL.'
+        : 'Add ?url=<video link> to the page address to play a video.';
+      return;
+    }
+
+    iframe.src = src;
+    link.href = raw;
+    link.hidden = false;
+  })();
+  </script>
+</body>
+</html>

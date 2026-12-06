@@ -1,0 +1,14 @@
+{
+  "name": "playback-telemetry-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch-path=server.mjs --watch-path=index.html --watch-path=sample.html --watch-path=sample.webm server.mjs --live-reload",
+    "test": "playwright test",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1"
+  }
+}
