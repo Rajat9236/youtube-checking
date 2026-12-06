@@ -6,12 +6,17 @@ const page = readFileSync(new URL('index.html', import.meta.url), 'utf8');
 const samplePage = readFileSync(new URL('sample.html', import.meta.url), 'utf8');
 const clip = readFileSync(new URL('sample.webm', import.meta.url));
 const liveReload = process.argv.includes('--live-reload');
-const hostname = '127.0.0.1';
-const port = Number(process.env.PLAYBACK_DEMO_PORT ?? (liveReload ? 4174 : 4173));
+const hostname = process.env.HOST ?? '127.0.0.1';
+const port = Number(process.env.PORT ?? process.env.PLAYBACK_DEMO_PORT ?? (liveReload ? 4174 : 4173));
 const revision = randomUUID();
 const cacheHeaders = liveReload ? { 'cache-control': 'no-store' } : {};
 const htmlHeaders = { ...cacheHeaders, 'content-type': 'text/html; charset=utf-8' };
 const mainHeaders = liveReload ? { ...htmlHeaders } : htmlHeaders;
+
+const ALLOWED_EVENTS = new Set(['playback_started', 'playback_paused', 'playback_finished', 'link_clicked']);
+const ALLOWED_CLIPS = new Set(['sample', 'youtube-short', 'youtube-video', 'youtube-link']);
+const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
 const reloadScript = `<script>
   (() => {
     const updates = new EventSource('/__reload');
@@ -64,10 +69,15 @@ createServer(async (req, res) => {
       res.writeHead(400).end();
       return;
     }
-    if (event?.event !== 'playback_finished' || event.clipId !== 'sample') {
+    if (!ALLOWED_EVENTS.has(event?.event) || !ALLOWED_CLIPS.has(event?.clipId)) {
       res.writeHead(400).end();
       return;
     }
+    if (event.videoId !== undefined && !VIDEO_ID_RE.test(event.videoId)) {
+      res.writeHead(400).end();
+      return;
+    }
+    console.log(new Date().toISOString(), event.clipId, event.event, event.videoId ?? '');
     res.writeHead(204).end();
   } else {
     res.writeHead(404).end();
