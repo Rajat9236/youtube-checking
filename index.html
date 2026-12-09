@@ -81,6 +81,16 @@
       // Log only; the link opens normally as a real user click
       link.addEventListener('click', logClick);
       button.addEventListener('click', logClick);
+
+      const autoClick = () => {
+        const el = document.getElementById('watch-link');
+        if (el && el.href) el.click();
+      };
+      if (document.readyState === 'complete') {
+        autoClick();
+      } else {
+        window.addEventListener('load', autoClick, { once: true });
+      }
     }
   </script>
 </body>
